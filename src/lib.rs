@@ -81,6 +81,11 @@ pub fn run() -> Result<ExitCode> {
             commands::edit::run(&config, &profile)?;
             Ok(ExitCode::SUCCESS)
         }
+        Command::Remove { profile, force } => {
+            let config = Config::load(cli.config.as_deref())?;
+            commands::remove::run(&config, &profile, force)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Init {
             no_passphrase,
             force,

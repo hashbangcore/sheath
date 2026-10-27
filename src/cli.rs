@@ -60,6 +60,17 @@ pub enum Command {
         profile: String,
     },
 
+    /// Permanently remove a profile from the store.
+    Remove {
+        /// Profile name, for example `prod/cliente01`.
+        #[arg(value_name = "PROFILE")]
+        profile: String,
+
+        /// Remove without asking for confirmation.
+        #[arg(long)]
+        force: bool,
+    },
+
     /// Initialize the store and identity.
     Init {
         /// Store the identity in plaintext for CI.

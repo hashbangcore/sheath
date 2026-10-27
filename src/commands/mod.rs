@@ -3,4 +3,5 @@ pub mod init;
 pub mod list;
 pub mod lock;
 pub mod profile;
+pub mod remove;
 pub mod unlock;

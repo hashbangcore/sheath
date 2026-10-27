@@ -109,9 +109,13 @@ impl Store {
             .canonicalize()
             .map_err(|err| Error::io(&self.root, err))?;
 
+        let path = name.path_in(&self.root);
+        let relative = path
+            .strip_prefix(&self.root)
+            .map_err(|_| Error::InvalidProfile(name.as_str().to_owned()))?;
         let mut current = self.root.clone();
 
-        for component in Path::new(name.as_str()).components() {
+        for component in relative.components() {
             current.push(component.as_os_str());
 
             if current.exists() {
@@ -125,7 +129,7 @@ impl Store {
             }
         }
 
-        Ok(name.path_in(&self.root))
+        Ok(path)
     }
 
     /// Reads the encrypted bytes of a profile.
@@ -147,9 +151,34 @@ impl Store {
         fsutil::write_private_file_atomic(&path, contents)
     }
 
+    /// Permanently removes a profile and returns its path.
+    pub fn remove_encrypted(&self, name: &ProfileName) -> Result<PathBuf> {
+        let path = self.path_for(name)?;
+        fsutil::check_private_file(&path).map_err(|error| map_missing_profile(error, name))?;
+
+        fs::remove_file(&path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                Error::ProfileNotFound(name.to_string())
+            } else {
+                Error::io(&path, error)
+            }
+        })?;
+
+        Ok(path)
+    }
+
     /// Returns whether a profile exists.
     pub fn exists(&self, name: &ProfileName) -> bool {
         name.path_in(&self.root).exists()
+    }
+}
+
+fn map_missing_profile(error: Error, name: &ProfileName) -> Error {
+    match error {
+        Error::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => {
+            Error::ProfileNotFound(name.to_string())
+        }
+        error => error,
     }
 }
 
