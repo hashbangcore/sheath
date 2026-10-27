@@ -26,10 +26,15 @@ pub struct Cli {
 /// Available subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Generate shell completions.
-    Completions {
-        /// Target shell.
-        shell: Shell,
+    /// Initialize the store and identity.
+    Init {
+        /// Store the identity in plaintext for CI.
+        #[arg(long)]
+        no_passphrase: bool,
+
+        /// Overwrite an existing identity.
+        #[arg(long)]
+        force: bool,
     },
 
     /// List profiles in the store.
@@ -37,26 +42,6 @@ pub enum Command {
         /// Only list profiles matching this prefix.
         #[arg(value_name = "PREFIX", add = ArgValueCompleter::new(profile_candidates))]
         prefix: Option<String>,
-    },
-
-    /// Run a command with a profile's environment.
-    Profile {
-        /// Do not inherit the parent environment.
-        #[arg(long)]
-        clean: bool,
-
-        /// Profile name, for example `prod/cliente01`.
-        #[arg(value_name = "PROFILE", add = ArgValueCompleter::new(profile_candidates))]
-        profile: String,
-
-        /// Program and arguments to execute.
-        #[arg(
-            value_name = "PROGRAM",
-            trailing_var_arg = true,
-            allow_hyphen_values = true,
-            num_args = 1..
-        )]
-        command: Vec<OsString>,
     },
 
     /// Print a profile's decrypted contents to stdout.
@@ -84,15 +69,24 @@ pub enum Command {
         force: bool,
     },
 
-    /// Initialize the store and identity.
-    Init {
-        /// Store the identity in plaintext for CI.
+    /// Run a command with a profile's environment.
+    Profile {
+        /// Do not inherit the parent environment.
         #[arg(long)]
-        no_passphrase: bool,
+        clean: bool,
 
-        /// Overwrite an existing identity.
-        #[arg(long)]
-        force: bool,
+        /// Profile name, for example `prod/cliente01`.
+        #[arg(value_name = "PROFILE", add = ArgValueCompleter::new(profile_candidates))]
+        profile: String,
+
+        /// Program and arguments to execute.
+        #[arg(
+            value_name = "PROGRAM",
+            trailing_var_arg = true,
+            allow_hyphen_values = true,
+            num_args = 1..
+        )]
+        command: Vec<OsString>,
     },
 
     /// Encrypt the identity with a passphrase.
@@ -100,4 +94,10 @@ pub enum Command {
 
     /// Decrypt the identity to plaintext.
     Unlock,
+
+    /// Generate shell completions.
+    Completions {
+        /// Target shell.
+        shell: Shell,
+    },
 }
