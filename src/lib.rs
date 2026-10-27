@@ -3,6 +3,34 @@
 //!
 //! Profiles live under the store as age-encrypted files. The identity used to
 //! decrypt them can be kept in plaintext or protected with a passphrase.
+//!
+//! # Security model
+//!
+//! Profiles are encrypted with age X25519. A locked identity is encrypted with a
+//! passphrase using scrypt; `profile` decrypts it only in memory and does not
+//! write a plaintext identity. `lock` encrypts the plaintext identity and
+//! `unlock` writes it back with owner-only permissions.
+//!
+//! The home directory and store must be `0700`. The config, identity,
+//! passphrase file and profiles must be `0600`. Writes use a temporary file in
+//! the destination directory and an atomic rename, so symlinks are not followed
+//! when replacing a file. Paths are validated against the store and symlink
+//! escapes are rejected.
+//!
+//! Decrypted profiles and parsed values are stored in zeroizing containers.
+//! The child receives values through its environment, after every inherited
+//! `SHEATH_*` control variable is removed. The parent shell environment is never
+//! modified.
+//!
+//! # Limits
+//!
+//! `sheath` cannot prevent the child from reading or logging its own
+//! environment, other processes from reading `/proc/<pid>/environ`, the editor
+//! from creating swap or backup files, a `SIGKILL` from leaving a temporary file
+//! in tmpfs, or root and malware with the user's session from reading secrets.
+//! `unlink` does not guarantee physical erasure on SSD or copy-on-write
+//! filesystems; full-disk encryption and an editor without swap are the user's
+//! responsibility.
 
 pub mod cli;
 pub mod commands;
