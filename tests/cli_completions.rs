@@ -31,7 +31,7 @@ fn completes_profile_names_for_store_commands() {
     test.write_private(&test.profile_path("perfil"), b"encrypted");
     test.write_private(&test.profile_path("prod/cliente01"), b"encrypted");
 
-    for subcommand in ["list", "profile", "edit", "remove"] {
+    for subcommand in ["list", "profile", "show", "edit", "remove"] {
         let output = test
             .command()
             .env("COMPLETE", "bash")
