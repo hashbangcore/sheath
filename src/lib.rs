@@ -34,6 +34,7 @@
 
 pub mod cli;
 pub mod commands;
+mod completion;
 pub mod config;
 pub mod crypto;
 pub mod dotenv;
@@ -48,7 +49,7 @@ pub mod store;
 use std::process::ExitCode;
 
 use clap::{CommandFactory, Parser};
-use clap_complete::generate;
+use clap_complete::CompleteEnv;
 
 use crate::cli::{Cli, Command};
 use crate::config::Config;
@@ -56,16 +57,17 @@ use crate::error::Result;
 
 /// Parses the CLI and dispatches the selected command.
 pub fn run() -> Result<ExitCode> {
+    CompleteEnv::with_factory(Cli::command).complete();
     let cli = Cli::parse();
 
     match cli.command {
         Command::Completions { shell } => {
-            generate(shell, &mut Cli::command(), "sheath", &mut std::io::stdout());
+            completion::print_completion_setup(shell)?;
             Ok(ExitCode::SUCCESS)
         }
-        Command::List => {
+        Command::List { prefix } => {
             let config = Config::load(cli.config.as_deref())?;
-            commands::list::run(&config)?;
+            commands::list::run(&config, prefix.as_deref())?;
             Ok(ExitCode::SUCCESS)
         }
         Command::Profile {

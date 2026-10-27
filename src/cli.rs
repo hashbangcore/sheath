@@ -2,7 +2,9 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
-use clap_complete::Shell;
+use clap_complete::{ArgValueCompleter, Shell};
+
+use crate::completion::profile_candidates;
 
 /// Command-line interface.
 #[derive(Debug, Parser)]
@@ -31,7 +33,11 @@ pub enum Command {
     },
 
     /// List profiles in the store.
-    List,
+    List {
+        /// Only list profiles matching this prefix.
+        #[arg(value_name = "PREFIX", add = ArgValueCompleter::new(profile_candidates))]
+        prefix: Option<String>,
+    },
 
     /// Run a command with a profile's environment.
     Profile {
@@ -40,7 +46,7 @@ pub enum Command {
         clean: bool,
 
         /// Profile name, for example `prod/cliente01`.
-        #[arg(value_name = "PROFILE")]
+        #[arg(value_name = "PROFILE", add = ArgValueCompleter::new(profile_candidates))]
         profile: String,
 
         /// Program and arguments to execute.
@@ -56,14 +62,14 @@ pub enum Command {
     /// Create or edit a profile.
     Edit {
         /// Profile name, for example `prod/cliente01`.
-        #[arg(value_name = "PROFILE")]
+        #[arg(value_name = "PROFILE", add = ArgValueCompleter::new(profile_candidates))]
         profile: String,
     },
 
     /// Permanently remove a profile from the store.
     Remove {
         /// Profile name, for example `prod/cliente01`.
-        #[arg(value_name = "PROFILE")]
+        #[arg(value_name = "PROFILE", add = ArgValueCompleter::new(profile_candidates))]
         profile: String,
 
         /// Remove without asking for confirmation.
