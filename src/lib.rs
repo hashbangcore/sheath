@@ -78,6 +78,11 @@ pub fn run() -> Result<ExitCode> {
             let config = Config::load(cli.config.as_deref())?;
             commands::profile::run(&config, clean, &profile, command)
         }
+        Command::Show { profile } => {
+            let config = Config::load(cli.config.as_deref())?;
+            commands::show::run(&config, &profile)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Edit { profile } => {
             let config = Config::load(cli.config.as_deref())?;
             commands::edit::run(&config, &profile)?;

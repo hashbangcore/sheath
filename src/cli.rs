@@ -59,6 +59,13 @@ pub enum Command {
         command: Vec<OsString>,
     },
 
+    /// Print a profile's decrypted contents to stdout.
+    Show {
+        /// Profile name, for example `prod/cliente01`.
+        #[arg(value_name = "PROFILE", add = ArgValueCompleter::new(profile_candidates))]
+        profile: String,
+    },
+
     /// Create or edit a profile.
     Edit {
         /// Profile name, for example `prod/cliente01`.
