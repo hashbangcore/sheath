@@ -54,6 +54,17 @@ fn init_refuses_to_overwrite_an_identity_without_force() {
 }
 
 #[test]
+fn init_without_a_passphrase_or_terminal_fails() {
+    let test = TestHome::new();
+    let output = test.run(&["init"]);
+
+    assert_failure(&output);
+    assert!(stderr(&output).contains("no passphrase available"));
+    assert!(!test.home.join("identity.age").exists());
+    assert!(!test.home.join("identity.txt").exists());
+}
+
+#[test]
 fn locked_identity_works_for_profile_unlock_and_lock() {
     let test = TestHome::new();
     let passphrase = test.directory.path().join("passphrase");

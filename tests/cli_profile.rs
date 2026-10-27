@@ -6,6 +6,8 @@ use std::fs;
 use std::path::Path;
 
 use common::{TestHome, assert_failure, assert_success, chmod, stderr, stdout};
+use sheath::config::FileConfig;
+use sheath::crypto;
 
 #[test]
 fn injects_profile_environment_and_filters_control_variables() {
@@ -143,6 +145,39 @@ fn corrupt_profiles_do_not_execute_the_program() {
 
     assert_failure(&output);
     assert!(!marker.exists());
+}
+
+#[test]
+fn invalid_profiles_do_not_execute_the_program() {
+    let test = TestHome::new();
+    test.init();
+    let config: FileConfig =
+        toml::from_str(&fs::read_to_string(test.home.join("config.toml")).expect("read config"))
+            .expect("parse config");
+    let recipient = crypto::parse_recipient(
+        config
+            .recipient
+            .as_deref()
+            .expect("recipient should be configured"),
+    )
+    .expect("parse recipient");
+    let ciphertext =
+        crypto::encrypt_profile(&recipient, b"INVALID LINE\n").expect("encrypt profile");
+    test.write_private(&test.profile_path("invalid"), &ciphertext);
+    let marker = test.directory.path().join("marker");
+
+    let output = test.run(&[
+        "profile",
+        "invalid",
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!("touch {}", marker.display()),
+    ]);
+
+    assert_failure(&output);
+    assert!(!marker.exists());
+    assert!(stderr(&output).contains("line 1"));
 }
 
 #[test]

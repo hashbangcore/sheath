@@ -44,14 +44,24 @@ fn editor_failure_does_not_change_the_profile() {
     test.init();
     test.edit_ok("prod", "FOO=old\n");
 
+    let runtime = test.directory.path().join("runtime");
+    fs::create_dir(&runtime).expect("mkdir runtime");
+    chmod(&runtime, 0o700);
+
     let editor = test.failing_editor();
     let output = test
         .command()
         .env("SHEATH_EDITOR", &editor)
+        .env("XDG_RUNTIME_DIR", &runtime)
         .args(["edit", "prod"])
         .output()
         .expect("run edit");
     assert_failure(&output);
+    assert_eq!(
+        fs::read_dir(&runtime).expect("read runtime").count(),
+        0,
+        "temporary profile should be removed"
+    );
 
     let output = test.run(&[
         "profile",
