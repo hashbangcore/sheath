@@ -29,7 +29,7 @@ pub fn run(config: &Config, profile: &str) -> Result<()> {
         Zeroizing::new(format!("# Profile: {name}\n# Format: KEY=VALUE\n").into_bytes())
     };
 
-    let temporary = create_temporary(&name, &initial)?;
+    let temporary = create_temporary(&initial)?;
 
     loop {
         let status = edit_file(config, temporary.path())?;
@@ -60,10 +60,10 @@ pub fn run(config: &Config, profile: &str) -> Result<()> {
     }
 }
 
-fn create_temporary(name: &ProfileName, contents: &[u8]) -> Result<NamedTempFile> {
+fn create_temporary(contents: &[u8]) -> Result<NamedTempFile> {
     let directory = temporary_directory();
     let mut temporary = tempfile::Builder::new()
-        .prefix(&format!("sheath-{}-", name.as_str().replace('/', "-")))
+        .prefix("sheath-edit-")
         .suffix(".env")
         .tempfile_in(&directory)
         .map_err(|err| Error::io(&directory, err))?;

@@ -187,11 +187,9 @@ fn walk(root: &Path, directory: &Path, profiles: &mut Vec<ProfileName>) -> Resul
             let relative = relative.to_string_lossy();
             let relative = relative.strip_suffix(".age").unwrap_or(&relative);
 
-            if relative.split('/').any(|part| part.starts_with('.')) {
-                continue;
+            if let Ok(profile) = ProfileName::parse(relative) {
+                profiles.push(profile);
             }
-
-            profiles.push(ProfileName(relative.to_owned()));
         }
     }
 
@@ -272,6 +270,7 @@ mod tests {
 
         fs::write(root.join("README"), b"not a profile").expect("write");
         fs::write(root.join("temp.tmp"), b"temporary").expect("write");
+        fs::write(root.join("bad\nname.age"), b"control").expect("write");
 
         let store = Store::new(root.to_path_buf());
         let names: Vec<String> = store
