@@ -31,6 +31,20 @@ fn list_fails_when_the_store_does_not_exist() {
 }
 
 #[test]
+fn lists_profiles_matching_a_prefix() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod/app", "APP=1\n");
+    test.edit_ok("prod/worker", "WORKER=1\n");
+    test.edit_ok("dev", "DEV=1\n");
+
+    let output = test.run(&["list", "prod/"]);
+
+    assert_success(&output);
+    assert_eq!(stdout(&output), "prod/app\nprod/worker\n");
+}
+
+#[test]
 fn list_rejects_a_store_with_insecure_permissions() {
     let test = TestHome::new();
     test.init();

@@ -21,6 +21,45 @@ fn generates_bash_completions_without_loading_store_configuration() {
 
     assert_success(&output);
     let completions = stdout(&output);
-    assert!(completions.contains("completions"));
-    assert!(completions.contains("profile"));
+    assert!(completions.contains("COMPLETE=bash sheath"));
+}
+
+#[test]
+fn completes_profile_names_for_store_commands() {
+    let test = TestHome::new();
+    test.init();
+    test.write_private(&test.profile_path("perfil"), b"encrypted");
+    test.write_private(&test.profile_path("prod/cliente01"), b"encrypted");
+
+    for subcommand in ["list", "profile", "edit", "remove"] {
+        let output = test
+            .command()
+            .env("COMPLETE", "bash")
+            .env("_CLAP_COMPLETE_INDEX", "2")
+            .args(["--", "sheath", subcommand, "per"])
+            .output()
+            .expect("run dynamic completion");
+
+        assert_success(&output);
+        assert_eq!(stdout(&output), "perfil");
+    }
+}
+
+#[test]
+fn completes_nested_store_entries_one_directory_at_a_time() {
+    let test = TestHome::new();
+    test.init();
+    test.write_private(&test.profile_path("prod/app"), b"encrypted");
+    test.write_private(&test.profile_path("prod/inner/profile"), b"encrypted");
+
+    let output = test
+        .command()
+        .env("COMPLETE", "bash")
+        .env("_CLAP_COMPLETE_INDEX", "2")
+        .args(["--", "sheath", "edit", "prod/"])
+        .output()
+        .expect("run dynamic completion");
+
+    assert_success(&output);
+    assert_eq!(stdout(&output), "prod/app\nprod/inner/");
 }
