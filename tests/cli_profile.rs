@@ -1,0 +1,291 @@
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod common;
+
+use std::fs;
+use std::path::Path;
+
+use common::{TestHome, assert_failure, assert_success, chmod, stderr, stdout};
+
+#[test]
+fn injects_profile_environment_and_filters_control_variables() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod", "FOO=bar\nAPI_URL=https://example.test\n");
+
+    let mut command = test.command();
+    command
+        .env("SHEATH_CONFIG", test.home.join("config.toml"))
+        .env("SHEATH_STORE", test.store())
+        .env("SHEATH_IDENTITY", test.home.join("identity.txt"))
+        .env(
+            "SHEATH_IDENTITY_PASSPHRASE_FILE",
+            test.home.join("missing-passphrase"),
+        )
+        .env("SHEATH_EDITOR", "true")
+        .env("SHEATH_NO_PROMPT", "1")
+        .args([
+            "profile",
+            "prod",
+            "--",
+            "/bin/sh",
+            "-c",
+            concat!(
+                "printf '%s|%s|%s|%s|%s|%s|%s|%s|%s' ",
+                "\"$FOO\" \"$API_URL\" ",
+                "\"${SHEATH_HOME-unset}\" \"${SHEATH_CONFIG-unset}\" ",
+                "\"${SHEATH_STORE-unset}\" \"${SHEATH_IDENTITY-unset}\" ",
+                "\"${SHEATH_IDENTITY_PASSPHRASE_FILE-unset}\" ",
+                "\"${SHEATH_EDITOR-unset}\" \"${SHEATH_NO_PROMPT-unset}\""
+            ),
+        ]);
+
+    let output = command.output().expect("run profile");
+    assert_success(&output);
+    assert_eq!(
+        stdout(&output),
+        "bar|https://example.test|unset|unset|unset|unset|unset|unset|unset"
+    );
+}
+
+#[test]
+fn a_profile_can_define_a_control_variable() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("control", "SHEATH_HOME=from-profile\n");
+
+    let output = test.run(&[
+        "profile",
+        "control",
+        "--",
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$SHEATH_HOME\"",
+    ]);
+
+    assert_success(&output);
+    assert_eq!(stdout(&output), "from-profile");
+}
+
+#[test]
+fn clean_mode_removes_the_parent_environment() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("clean", "ONLY=profile\nPATH=/usr/bin:/bin\n");
+
+    let output = test.run(&[
+        "profile",
+        "--clean",
+        "clean",
+        "--",
+        "/bin/sh",
+        "-c",
+        "printf '%s|%s|%s|%s' \"$ONLY\" \"$PATH\" \"${HOME-unset}\" \"${SHEATH_HOME-unset}\"",
+    ]);
+
+    assert_success(&output);
+    assert_eq!(stdout(&output), "profile|/usr/bin:/bin|unset|unset");
+}
+
+#[test]
+fn resolves_programs_with_the_profile_path() {
+    let test = TestHome::new();
+    test.init();
+
+    let bin = test.directory.path().join("bin");
+    fs::create_dir(&bin).expect("mkdir bin");
+    let program = bin.join("hello");
+    fs::write(&program, "#!/bin/sh\nprintf 'from-profile-path\\n'\n").expect("write program");
+    chmod(&program, 0o700);
+
+    test.edit_ok("path", &format!("PATH={}\n", bin.display()));
+
+    let output = test.run(&["profile", "--clean", "path", "hello"]);
+
+    assert_success(&output);
+    assert_eq!(stdout(&output), "from-profile-path\n");
+}
+
+#[test]
+fn missing_profiles_do_not_execute_the_program() {
+    let test = TestHome::new();
+    test.init();
+    let marker = test.directory.path().join("marker");
+
+    let output = test.run(&[
+        "profile",
+        "missing",
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!("touch {}", marker.display()),
+    ]);
+
+    assert_failure(&output);
+    assert!(!marker.exists());
+}
+
+#[test]
+fn corrupt_profiles_do_not_execute_the_program() {
+    let test = TestHome::new();
+    test.init();
+    let marker = test.directory.path().join("marker");
+    test.write_private(&test.profile_path("corrupt"), b"not an age file");
+
+    let output = test.run(&[
+        "profile",
+        "corrupt",
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!("touch {}", marker.display()),
+    ]);
+
+    assert_failure(&output);
+    assert!(!marker.exists());
+}
+
+#[test]
+fn profile_files_must_be_private() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod", "FOO=bar\n");
+    let marker = test.directory.path().join("marker");
+    chmod(&test.profile_path("prod"), 0o644);
+
+    let output = test.run(&[
+        "profile",
+        "prod",
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!("touch {}", marker.display()),
+    ]);
+
+    assert_failure(&output);
+    assert!(!marker.exists());
+}
+
+#[test]
+fn identity_files_must_be_private() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod", "FOO=bar\n");
+    chmod(&test.home.join("identity.txt"), 0o644);
+    let marker = test.directory.path().join("marker");
+
+    let output = test.run(&[
+        "profile",
+        "prod",
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!("touch {}", marker.display()),
+    ]);
+
+    assert_failure(&output);
+    assert!(!marker.exists());
+}
+
+#[test]
+fn propagates_the_child_exit_code() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod", "");
+
+    let output = test.run(&["profile", "prod", "--", "/bin/sh", "-c", "exit 42"]);
+
+    assert_eq!(output.status.code(), Some(42));
+}
+
+#[test]
+fn reports_a_missing_program() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod", "PATH=/nonexistent\n");
+
+    let output = test.run(&["profile", "prod", "definitely-not-a-program"]);
+
+    assert_failure(&output);
+    assert!(stderr(&output).contains("program not found"));
+}
+
+#[test]
+fn clean_mode_requires_an_absolute_program_or_a_profile_path() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod", "FOO=bar\n");
+
+    let output = test.run(&["profile", "--clean", "prod", "true"]);
+
+    assert_failure(&output);
+    assert!(stderr(&output).contains("PATH is not set"));
+}
+
+#[test]
+fn rejects_path_traversal_and_hidden_profiles() {
+    let test = TestHome::new();
+    test.init();
+    let marker = test.directory.path().join("marker");
+
+    for name in ["../outside", "/absolute", ".hidden", "prod/../outside"] {
+        let output = test.run(&[
+            "profile",
+            name,
+            "--",
+            "/bin/sh",
+            "-c",
+            &format!("touch {}", marker.display()),
+        ]);
+
+        assert_failure(&output);
+        assert!(!marker.exists(), "{name} should not execute");
+    }
+}
+
+#[test]
+fn rejects_symlink_escapes_from_the_store() {
+    let test = TestHome::new();
+    test.init();
+    let outside = test.directory.path().join("outside");
+    fs::create_dir(&outside).expect("mkdir outside");
+    std::os::unix::fs::symlink(&outside, test.store().join("escape")).expect("symlink");
+    let marker = test.directory.path().join("marker");
+
+    let output = test.run(&[
+        "profile",
+        "escape/app",
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!("touch {}", marker.display()),
+    ]);
+
+    assert_failure(&output);
+    assert!(!marker.exists());
+}
+
+#[test]
+fn does_not_create_dotenv_files() {
+    let test = TestHome::new();
+    test.init();
+    test.edit_ok("prod", "FOO=bar\n");
+
+    let mut command = test.command();
+    command.current_dir(test.directory.path()).args([
+        "profile",
+        "prod",
+        "--",
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$FOO\"",
+    ]);
+
+    let output = command.output().expect("run profile");
+    assert_success(&output);
+    assert_eq!(stdout(&output), "bar");
+
+    assert!(!test.home.join(".env").exists());
+    assert!(!test.store().join(".env").exists());
+    assert!(!Path::new(test.directory.path()).join(".env").exists());
+}
