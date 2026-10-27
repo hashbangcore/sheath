@@ -1,0 +1,30 @@
+[package]
+name = "sheath"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+age = "0.12.1"
+clap = { version = "4.6.7", features = ["derive"] }
+home = "0.5.12"
+rpassword = "7.5.4"
+secrecy = "0.10.3"
+serde = { version = "1", features = ["derive"] }
+shell-words = "1.1.1"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+toml = "1.1.8"
+toml_edit = "0.25.17"
+zeroize = { version = "1.9.1", features = ["derive"] }
+
+[dev-dependencies]
+assert_cmd = "2.2.2"
+predicates = "3.1.4"
+tempfile = "3.27.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
