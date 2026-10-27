@@ -47,7 +47,8 @@ pub mod store;
 
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
+use clap_complete::generate;
 
 use crate::cli::{Cli, Command};
 use crate::config::Config;
@@ -56,10 +57,14 @@ use crate::error::Result;
 /// Parses the CLI and dispatches the selected command.
 pub fn run() -> Result<ExitCode> {
     let cli = Cli::parse();
-    let config = Config::load(cli.config.as_deref())?;
 
     match cli.command {
+        Command::Completions { shell } => {
+            generate(shell, &mut Cli::command(), "sheath", &mut std::io::stdout());
+            Ok(ExitCode::SUCCESS)
+        }
         Command::List => {
+            let config = Config::load(cli.config.as_deref())?;
             commands::list::run(&config)?;
             Ok(ExitCode::SUCCESS)
         }
@@ -67,8 +72,12 @@ pub fn run() -> Result<ExitCode> {
             clean,
             profile,
             command,
-        } => commands::profile::run(&config, clean, &profile, command),
+        } => {
+            let config = Config::load(cli.config.as_deref())?;
+            commands::profile::run(&config, clean, &profile, command)
+        }
         Command::Edit { profile } => {
+            let config = Config::load(cli.config.as_deref())?;
             commands::edit::run(&config, &profile)?;
             Ok(ExitCode::SUCCESS)
         }
@@ -76,14 +85,17 @@ pub fn run() -> Result<ExitCode> {
             no_passphrase,
             force,
         } => {
+            let config = Config::load(cli.config.as_deref())?;
             commands::init::run(&config, no_passphrase, force)?;
             Ok(ExitCode::SUCCESS)
         }
         Command::Lock => {
+            let config = Config::load(cli.config.as_deref())?;
             commands::lock::run(&config)?;
             Ok(ExitCode::SUCCESS)
         }
         Command::Unlock => {
+            let config = Config::load(cli.config.as_deref())?;
             commands::unlock::run(&config)?;
             Ok(ExitCode::SUCCESS)
         }

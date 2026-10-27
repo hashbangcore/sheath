@@ -2,6 +2,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
+use clap_complete::Shell;
 
 /// Command-line interface.
 #[derive(Debug, Parser)]
@@ -23,6 +24,12 @@ pub struct Cli {
 /// Available subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Generate shell completions.
+    Completions {
+        /// Target shell.
+        shell: Shell,
+    },
+
     /// List profiles in the store.
     List,
 
