@@ -31,7 +31,7 @@ pub fn run(program: &OsStr, args: &[OsString], plan: &EnvPlan<'_>) -> Result<Exi
     }
 }
 
-/// Resolves a program against the effective `PATH`.
+/// Resolves a program against the profile `PATH`, or the parent `PATH` in clean mode.
 pub fn resolve(program: &OsStr, plan: &EnvPlan<'_>) -> Result<PathBuf> {
     let path = PathBuf::from(program);
 
@@ -43,7 +43,14 @@ pub fn resolve(program: &OsStr, plan: &EnvPlan<'_>) -> Result<PathBuf> {
         return Ok(path);
     }
 
-    let Some(paths) = plan.effective_path() else {
+    let paths = plan.effective_path().or_else(|| {
+        if plan.is_clean() {
+            std::env::var_os("PATH")
+        } else {
+            None
+        }
+    });
+    let Some(paths) = paths else {
         return Err(Error::PathNotSet);
     };
 

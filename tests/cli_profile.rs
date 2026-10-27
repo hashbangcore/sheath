@@ -246,15 +246,48 @@ fn reports_a_missing_program() {
 }
 
 #[test]
-fn clean_mode_requires_an_absolute_program_or_a_profile_path() {
+fn clean_mode_resolves_a_program_from_parent_path_without_passing_path() {
     let test = TestHome::new();
     test.init();
     test.edit_ok("prod", "FOO=bar\n");
 
-    let output = test.run(&["profile", "--clean", "prod", "true"]);
+    let bin = test.directory.path().join("parent-bin");
+    fs::create_dir(&bin).expect("mkdir bin");
+    let env_program = std::env::split_paths(&std::env::var_os("PATH").expect("parent PATH"))
+        .map(|directory| directory.join("env"))
+        .find(|path| path.is_file())
+        .expect("find env executable");
+    std::os::unix::fs::symlink(env_program, bin.join("env")).expect("symlink env");
+
+    let output = test
+        .command()
+        .env("PATH", &bin)
+        .args(["profile", "--clean", "prod", "--", "env"])
+        .output()
+        .expect("run profile");
+
+    assert_success(&output);
+    let environment = stdout(&output);
+    assert!(environment.contains("FOO=bar"));
+    assert!(!environment.lines().any(|line| line.starts_with("PATH=")));
+}
+
+#[test]
+fn clean_mode_does_not_fall_back_to_parent_path_when_profile_path_is_set() {
+    let test = TestHome::new();
+    test.init();
+    let empty_bin = test.directory.path().join("empty-bin");
+    fs::create_dir(&empty_bin).expect("mkdir empty bin");
+    test.edit_ok("prod", &format!("PATH={}\n", empty_bin.display()));
+
+    let output = test
+        .command()
+        .args(["profile", "--clean", "prod", "--", "env"])
+        .output()
+        .expect("run profile");
 
     assert_failure(&output);
-    assert!(stderr(&output).contains("PATH is not set"));
+    assert!(stderr(&output).contains("program not found: env"));
 }
 
 #[test]
