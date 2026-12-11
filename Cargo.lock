@@ -1570,8 +1570,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "sheath"
-version = "0.1.0"
+name = "sheath-cli"
+version = "0.2.0"
 dependencies = [
  "age",
  "assert_cmd",

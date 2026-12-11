@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    match sheath::run() {
+    match sheath_cli::run() {
         Ok(code) => code,
         Err(err) => {
             eprintln!("sheath: {err}");

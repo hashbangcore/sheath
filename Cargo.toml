@@ -1,12 +1,16 @@
 [package]
-name = "sheath"
-version = "0.1.0"
+name = "sheath-cli"
+version = "0.2.0"
 edition = "2024"
 description = "Tool for running commands with encrypted environment profiles"
 categories = ["command-line-utilities", "cryptography"]
 keywords = ["environment", "encryption", "secrets", "profiles", "cli"]
 license = "BSD-2-Clause"
 repository = "https://github.com/hashbangcore/sheath"
+
+[[bin]]
+name = "sheath"
+path = "src/main.rs"
 
 [dependencies]
 age = "0.12.1"

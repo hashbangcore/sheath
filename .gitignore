@@ -1,3 +1,4 @@
 /target
 playground/
 .envrc
+dist/artifacts/
